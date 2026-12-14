@@ -70,6 +70,7 @@ const BrowserLibrary=(()=>{
   }
   return {
     async list(){return (await transaction('readonly',store=>store.getAll())).map(record);},
+    async file(id){return (await transaction('readonly',store=>store.get(id)))?.file;},
     url(id){return urls.get(id)||'';},
     async add(file){
       const format=file.name.split('.').pop().toLowerCase();
