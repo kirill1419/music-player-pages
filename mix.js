@@ -1,8 +1,12 @@
 // The prepared file is played by a single native audio element, without a Web Audio graph.
 const BackgroundMix=(()=>{
   const rate=44100, bytesPerFrame=4;
+  const maxSongs=35;
+  function songLimit(value){
+    return Number.isInteger(value)?Math.min(maxSongs,Math.max(1,value)):5;
+  }
   function plan(queue,index,options,describe=song=>song){
-    const songs=queue.slice(index,index+5).map(describe);
+    const songs=queue.slice(index,index+songLimit(options.limit)).map(describe);
     const items=[],jingles=options.interludes;
     let cursor=Math.max(0,jingles.findIndex(j=>j.id===options.nextId));
     function insert(){
@@ -35,12 +39,43 @@ const BackgroundMix=(()=>{
     return view.buffer;
   }
 
-  // Prefer a temporary file on disk. Older WebKit versions can use short immutable blobs.
+  // Some browsers expose disk writes only through a dedicated worker.
+  // The renderer awaits each write so at most one audio block is in flight.
+  async function workerStream(key){
+    const worker=new Worker('./mix-writer.js?v=10');
+    let active=true;
+    async function send(data,transfer=[]){
+      try{
+        await new Promise((resolve,reject)=>{
+          worker.onmessage=({data:error})=>error?reject(new DOMException(error.message,error.name)):resolve();
+          worker.onerror=event=>{event.preventDefault();reject(Error('Не удалось записать временный файл.'));};
+          worker.postMessage(data,transfer);
+        });
+      }catch(error){
+        active=false;worker.terminate();throw error;
+      }
+    }
+    await send({key});
+    async function close(){
+      if(!active)return;
+      // Wait until the worker has released its exclusive file lock before removal.
+      await send({close:true});
+      active=false;worker.terminate();
+    }
+    return {
+      write(chunk){
+        const data=chunk.type==='write'?chunk.data:chunk;
+        return send({data,position:chunk.position},[data.buffer||data]);
+      },
+      close,abort:close
+    };
+  }
+
   async function output(){
     let stream,handle,remove=async()=>{};
     const parts=[];
     try{
-      if(globalThis.FileSystemFileHandle?.prototype.createWritable){
+      if(globalThis.navigator?.storage?.getDirectory){
         const root=await navigator.storage.getDirectory();
         const dir=await root.getDirectoryHandle('player-mixes',{create:true});
         // Sweep temporary files left by a terminated app, without touching other tabs' recent mixes.
@@ -51,7 +86,7 @@ const BackgroundMix=(()=>{
         const key=makeId()+'.wav';
         handle=await dir.getFileHandle(key,{create:true});
         remove=()=>dir.removeEntry(key).catch(()=>{});
-        stream=await handle.createWritable();
+        stream=handle.createWritable?await handle.createWritable():await workerStream(key);
         await stream.write(header(0));
       }
     }catch(error){
@@ -63,8 +98,11 @@ const BackgroundMix=(()=>{
     return {
       async append(samples){
         frames+=samples.length/2;
-        if(frames*bytesPerFrame>(stream?512:256)*1024*1024)
-          throw Error('Запись слишком длинная. Выберите более короткие песни или включите режим половины треков.');
+        // The RIFF size field includes 36 bytes in addition to the PCM data.
+        if(frames*bytesPerFrame>0xffffffff-36)
+          throw Error('Микс превышает предел формата WAV (4 ГиБ). Уменьшите число песен.');
+        if(!stream&&frames*bytesPerFrame>256*1024*1024)
+          throw Error('Запись на диск недоступна, а микс больше 256 МиБ. Уменьшите число песен.');
         if(stream)await stream.write(samples);
         else parts.push(new Blob([samples]));
       },
@@ -154,5 +192,5 @@ const BackgroundMix=(()=>{
       catch{throw Error('Не удалось декодировать «'+item.name+'». Проверьте формат и свободную память.');}
     };
   }
-  return {plan,render,decoder,rate};
+  return {plan,render,decoder,rate,maxSongs,songLimit};
 })();

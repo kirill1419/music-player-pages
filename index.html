@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Музыкальный плеер</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23195b9b%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%20fill%3D%22%232879bc%22%2F%3E%3Cpath%20d%3D%22M12%209L24%2016%2012%2023Z%22%20fill%3D%22%23f0f8ff%22%2F%3E%3C%2Fsvg%3E"><link rel="stylesheet" href="./style.css?v=8"><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#112237"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="./icon-192.png"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Музыкальный плеер</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23195b9b%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%20fill%3D%22%232879bc%22%2F%3E%3Cpath%20d%3D%22M12%209L24%2016%2012%2023Z%22%20fill%3D%22%23f0f8ff%22%2F%3E%3C%2Fsvg%3E"><link rel="stylesheet" href="./style.css?v=10"><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#112237"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="./icon-192.png"></head>
 <body><button id="drawer-left" class="drawer-tab" aria-controls="library-panel" aria-expanded="false" aria-label="Плейлисты и очередь" title="Плейлисты и очередь"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button id="drawer-right" class="drawer-tab" aria-controls="right-panel" aria-expanded="false" aria-label="Проигрыш и статистика" title="Проигрыш и статистика"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 16V8m7 12V4m7 12V8"/></svg></button><button id="drawer-backdrop" tabindex="-1" aria-label="Закрыть боковую панель" hidden></button><main class="layout">
 <aside class="panel library" id="library-panel"><div class="library-heading"><h1>Плейлисты</h1><div class="queue-actions"><button id="choose-folder" aria-label="Добавить треки" title="Добавить треки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17V5l10-2v9M9 8l10-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><path d="M18 16v6m-3-3h6"/></svg></button><button id="playlist-add" aria-label="Создать плейлист" title="Создать плейлист"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20H3V5h7l2 3h9v5"/><path d="M18 16v6m-3-3h6"/></svg></button></div></div>
 <input id="music-files" type="file" multiple accept=".mp3,.wav,.flac,audio/*" hidden>
@@ -25,7 +25,7 @@
 <div class="section-heading"><h2 id="settings-title">Настройки</h2><button id="settings-close" aria-label="Закрыть настройки">✕</button></div>
 <button id="mix-open" type="button" aria-haspopup="dialog">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4m4-9v14m5-16v18m5-14v10m4-7v4"/></svg>
-  <span>Фоновый микс<small>До 5 песен одной записью</small></span>
+  <span>Фоновый микс<small>От 1 до 35 песен одной записью</small></span>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
 </button>
 <details class="settings-section" name="player-settings"><summary>Внешний вид<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="settings-section-content"><div class="setting-row"><div><strong>Тёмная тема</strong></div><label class="switch"><input id="dark-theme" type="checkbox" aria-label="Тёмная тема"><span></span></label></div>
@@ -50,13 +50,10 @@
 <dialog id="mix-dialog" aria-labelledby="mix-title">
   <div class="section-heading"><h2 id="mix-title">Фоновый микс</h2><button id="mix-close" type="button" aria-label="Закрыть и удалить временный микс">✕</button></div>
   <p id="mix-info"></p>
+  <label id="mix-limit-row" for="mix-limit">Максимум песен в миксе
+    <select id="mix-limit"></select>
+  </label>
   <ol id="mix-list"></ol>
-  <div id="mix-options">
-    <label class="fade-label" for="mix-overlap">Наслаивание песен <output id="mix-seconds"></output></label>
-    <input id="mix-overlap" type="range" min="0" max="5" step="0.1">
-    <label class="setting-row"><strong>Затухание песен</strong><span class="switch"><input id="mix-fade" type="checkbox"><span></span></span></label>
-    <small id="mix-detail"></small>
-  </div>
   <div id="mix-progress" hidden>
     <progress id="mix-bar" max="1" value="0" aria-label="Подготовка микса"></progress>
     <div><span id="mix-step"></span><strong id="mix-clock"></strong></div>
@@ -119,8 +116,8 @@
 <p id="trim-info" class="muted" role="status"></p><p id="edit-error" role="alert"></p>
 <div class="edit-actions"><button id="track-cancel" type="button">Отмена</button><button id="track-save" type="submit">Сохранить</button></div>
 </form></dialog>
-<audio id="audio" preload="metadata"></audio><audio id="interlude" preload="metadata"></audio><script src="./playback.js?v=8"></script>
-<script src="./library.js?v=8"></script>
-<script src="./app.js?v=8"></script>
-<script src="./mix.js?v=8"></script>
-<script src="./mix-ui.js?v=8"></script></body></html>
+<audio id="audio" preload="metadata"></audio><audio id="interlude" preload="metadata"></audio><script src="./playback.js?v=10"></script>
+<script src="./library.js?v=10"></script>
+<script src="./app.js?v=10"></script>
+<script src="./mix.js?v=10"></script>
+<script src="./mix-ui.js?v=10"></script></body></html>

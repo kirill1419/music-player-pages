@@ -791,16 +791,15 @@ button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}
 [data-theme=dark] #mix-dialog{background:var(--tint-112237,#112237)}
 #mix-dialog [hidden]{display:none}
 #mix-close{display:grid;place-items:center;width:34px;height:34px;border:0;padding:0;background:transparent;color:var(--muted)}
-#mix-info,#mix-status,#mix-detail{font-size:13px;line-height:1.45;color:var(--muted);margin:12px 0;overflow-wrap:anywhere}
-#mix-list{padding:6px 12px 6px 36px;margin:12px 0 16px;border-radius:12px;border:1px solid var(--line);font-size:14px}
+#mix-info,#mix-status{font-size:13px;line-height:1.45;color:var(--muted);margin:12px 0;overflow-wrap:anywhere}
+#mix-limit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:600}
+#mix-limit{padding:8px 10px;min-width:76px;min-height:40px;font-size:16px;font-weight:600;border:1px solid var(--line);border-radius:10px;color:var(--ink);background-color:var(--tint-2879bc-a94,#2879bc18)}
+#mix-list{max-height:clamp(92px,20dvh,200px);overflow-y:auto;overscroll-behavior:contain;padding:6px 12px 6px 36px;margin:12px 0 16px;border-radius:12px;border:1px solid var(--line);font-size:14px}
 #mix-last{font-size:12px;color:var(--muted);margin:10px 0}
 #mix-list:empty,#mix-status:empty,#mix-last:empty{display:none}
 #mix-list li{padding:7px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;list-style-position:inside;margin-left:-22px}
 #mix-list li::marker{font-variant-numeric:tabular-nums;color:var(--muted)}
 #mix-list .playing,#mix-list .playing::marker{color:var(--accent);font-weight:600}
-#mix-options .setting-row{padding:8px 0;font-size:14px}
-#mix-options .fade-label{font-size:14px}
-#mix-detail{display:block;font-size:12px}
 #mix-bar,#mix-audio{width:100%;display:block;accent-color:var(--accent)}
 #mix-progress>div{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:8px;margin:8px 0}
 #mix-step{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -817,6 +816,8 @@ button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}
 }
 @media(max-width:360px),(max-height:580px){
   #mix-dialog{padding:12px 14px}
+  #mix-list{margin:8px 0;max-height:92px}
+  #mix-info,#mix-status,#mix-last{margin:8px 0}
   #mix-list li{padding:4px 0}
   #mix-metrics{font-size:11px}
   #mix-metrics strong{font-size:13px}

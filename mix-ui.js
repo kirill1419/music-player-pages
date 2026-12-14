@@ -3,33 +3,56 @@
   let batch,recording,url,controller,index=0;
   const seconds=value=>value.toLocaleString('ru-RU',{maximumFractionDigits:1})+' с';
   const elapsed=ms=>ms<1000?Math.round(ms)+' мс':seconds(ms/1000);
-  const size=bytes=>(bytes/1048576).toFixed(1).replace('.',',')+' МиБ';
+  const size=bytes=>bytes>=2**30?(bytes/2**30).toFixed(2).replace('.',',')+' ГиБ':
+    (bytes/2**20).toFixed(1).replace('.',',')+' МиБ';
+  const limit=$('mix-limit');
+  for(let n=1;n<=BackgroundMix.maxSongs;n++)limit.add(new Option(String(n),String(n)));
+  limit.value=String(BackgroundMix.songLimit(read('mix-limit',5)));
+  limit.onchange=()=>{
+    save('mix-limit',Number(limit.value));
+    preview();
+  };
+  const plural=new Intl.PluralRules('ru');
+
+  function summary(){
+    const lengths=batch.songs.map(song=>trackLength(song.track));
+    if(!lengths.length)return 'Сначала добавьте песни в очередь.';
+    const start='С начала песни №'+(index+1);
+    if(!lengths.every(Number.isFinite))return start+' по порядку очереди.';
+    const hasInterludes=batch.items.length!==lengths.length;
+    let duration=lengths.reduce((sum,n)=>sum+n,0);
+    if(!hasInterludes){
+      for(let i=1;i<lengths.length;i++)
+        duration-=Math.min(batch.items[i-1].overlap,lengths[i-1]/2,lengths[i]/2);
+    }
+    return (hasInterludes?'Только песни без проигрышей':start)+' · ≈ '+size(duration*BackgroundMix.rate*4);
+  }
 
   function preview(){
     const jingles=$('interlude-enabled').checked?interludeQueue:[];
     batch=BackgroundMix.plan(order,index,{
-      overlap:Number($('mix-overlap').value),fade:$('mix-fade').checked,
+      limit:Number(limit.value),
+      overlap:Number($('crossfade-seconds').value),fade:!engine.songNoFade,
       interludes:jingles,nextId:interludeNextId,intro:startWithInterlude,starred:starredInterlude,
       jingleOverlap:Number($('interlude-crossfade-seconds').value),jingleFade:!engine.interludeNoFade
     },track=>({...songItem(track),name:trackName(track)}));
     const count=batch.songs.length;
-    $('mix-info').textContent=count?'С начала выбранной песни, по порядку очереди, без повтора.':'Сначала добавьте песни в очередь.';
+    $('mix-info').textContent=summary();
+    $('mix-limit-row').hidden=false;
     $('mix-list').start=index+1;
     $('mix-list').replaceChildren(...batch.songs.map(song=>{
       const row=document.createElement('li');row.textContent=song.name;return row;
     }));
-    $('mix-seconds').textContent=seconds(Number($('mix-overlap').value));
-    $('mix-detail').textContent='Только для этой записи. Громкость '+Math.round(engine.volume*100)+'%'+
-      (jingles.length?' · Проигрышей '+(batch.items.length-count)+' · Наслаивание после них '+seconds(Number($('interlude-crossfade-seconds').value)):' · Без проигрышей');
+    $('mix-list').scrollTop=0;
     $('mix-prepare').disabled=!count||!engine.volume;
-    $('mix-prepare').textContent='Подготовить '+(count===1?'1 песню':count===5?'5 песен':count+' песни');
-    $('mix-options').hidden=!count;
+    const noun={one:'песню',few:'песни',many:'песен'}[plural.select(count)];
+    $('mix-prepare').textContent='Подготовить '+count+' '+noun;
     $('mix-prepare').hidden=!count;
     $('mix-progress').hidden=$('mix-cancel').hidden=$('mix-next').hidden=$('mix-result').hidden=true;
     const last=read('mix-last',null);
     $('mix-last').textContent=last?'Прошлая подготовка · '+last.count+' тр. за '+elapsed(last.ms)+' · '+listeningTime(last.duration):'';
     status.textContent=!count?'':!engine.volume?'Увеличьте громкость плеера перед подготовкой.':
-      'Оставьте приложение открытым до готовности. Временная запись удалится при закрытии этого окна.';
+      'Дождитесь готовности с включённым экраном. Закрытие окна удалит микс.';
   }
 
   $('mix-open').onclick=async()=>{
@@ -38,11 +61,8 @@
     if(!settingsDialog.open)return;
     engine.pause();
     index=Math.max(0,queueIndex(engine.active?.item.after||current));
-    $('mix-overlap').value=Number($('crossfade-seconds').value)||3;
-    $('mix-fade').checked=!engine.songNoFade;
     preview();dialog.showModal();
   };
-  $('mix-overlap').oninput=$('mix-fade').onchange=preview;
 
   async function prepare(){
     if(controller||!batch.songs.length)return;
@@ -50,7 +70,8 @@
     controller=task;
     $('mix-open').disabled=true;
     $('mix-last').textContent='';
-    $('mix-options').hidden=$('mix-prepare').hidden=true;
+    $('mix-limit-row').hidden=$('mix-prepare').hidden=true;
+    $('mix-list').scrollTop=0;
     $('mix-progress').hidden=$('mix-cancel').hidden=false;
     $('mix-cancel').disabled=false;
     $('mix-bar').value=0;
@@ -86,7 +107,7 @@
       if(dialog.open){
         preview();
         status.textContent=task.signal.aborted?'Подготовка отменена.':error.name==='QuotaExceededError'?
-          'Недостаточно места для микса. Освободите место на устройстве.':'Не удалось подготовить микс. '+error.message;
+          'Недостаточно места для микса. Уменьшите число песен или освободите место на устройстве.':'Не удалось подготовить микс. '+error.message;
       }
     }finally{
       clearInterval(timer);controller=null;$('mix-open').disabled=false;
@@ -122,7 +143,17 @@
         entry.finished=true;engine.onFinish(item);
       }
     }
-    Array.from($('mix-list').children).forEach((row,n)=>row.classList.toggle('playing',n===active));
+    const list=$('mix-list');
+    const previous=list.querySelector('.playing'),row=list.children[active];
+    if(previous!==row){
+      previous?.classList.remove('playing');
+      if(row){
+        row.classList.add('playing');
+        const bounds=row.getBoundingClientRect(),box=list.getBoundingClientRect();
+        if(bounds.bottom>box.bottom||bounds.top<box.top)
+          list.scrollTop+=bounds.top-box.top-(box.height-bounds.height)/2;
+      }
+    }
   }
   function flush(){if(recording){report();save('stats',stats);}}
   media.ontimeupdate=report;
