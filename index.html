@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Музыкальный плеер</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23195b9b%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%20fill%3D%22%232879bc%22%2F%3E%3Cpath%20d%3D%22M12%209L24%2016%2012%2023Z%22%20fill%3D%22%23f0f8ff%22%2F%3E%3C%2Fsvg%3E"><link rel="stylesheet" href="./style.css?v=10"><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#112237"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="./icon-192.png"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Музыкальный плеер</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23195b9b%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%20fill%3D%22%232879bc%22%2F%3E%3Cpath%20d%3D%22M12%209L24%2016%2012%2023Z%22%20fill%3D%22%23f0f8ff%22%2F%3E%3C%2Fsvg%3E"><link rel="stylesheet" href="./style.css?v=21"><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#112237"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="./icon-192.png"></head>
 <body><button id="drawer-left" class="drawer-tab" aria-controls="library-panel" aria-expanded="false" aria-label="Плейлисты и очередь" title="Плейлисты и очередь"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button id="drawer-right" class="drawer-tab" aria-controls="right-panel" aria-expanded="false" aria-label="Проигрыш и статистика" title="Проигрыш и статистика"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 16V8m7 12V4m7 12V8"/></svg></button><button id="drawer-backdrop" tabindex="-1" aria-label="Закрыть боковую панель" hidden></button><main class="layout">
 <aside class="panel library" id="library-panel"><div class="library-heading"><h1>Плейлисты</h1><div class="queue-actions"><button id="choose-folder" aria-label="Добавить треки" title="Добавить треки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17V5l10-2v9M9 8l10-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><path d="M18 16v6m-3-3h6"/></svg></button><button id="playlist-add" aria-label="Создать плейлист" title="Создать плейлист"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20H3V5h7l2 3h9v5"/><path d="M18 16v6m-3-3h6"/></svg></button></div></div>
 <input id="music-files" type="file" multiple accept=".mp3,.wav,.flac,audio/*" hidden>
 <small id="status" role="status">Добавьте треки в свою коллекцию</small>
 <div id="playlist-list-wrap"><div id="playlist-list"></div></div>
-<div class="section-heading"><h2>Очередь воспроизведения</h2><div class="queue-actions"><span id="queue-count" class="badge">0</span><button id="queue-save" aria-label="Сохранить очередь как плейлист" title="Сохранить очередь как плейлист"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20H3V5h7l2 3h9v5"/><path d="M18 16v6m-3-3h6"/></svg></button><button id="queue-half" aria-label="Половина треков, без дизлайков" title="Половина треков, без дизлайков" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 0 0 0 18Z" fill="currentColor" fill-opacity=".22"/></svg></button><button id="queue-shuffle" title="Перемешать очередь и включить случайную песню" aria-label="Перемешать очередь и включить случайную песню"></button><button id="queue-toggle" aria-expanded="true" aria-controls="queue-content" aria-label="Скрыть очередь" title="Скрыть очередь"></button></div></div><div id="queue-content"><input id="search" type="search" placeholder="Найти песню…" aria-label="Найти песню"><div id="queue" class="queue"><div class="empty">Здесь появится ваша музыка<span>Добавьте треки, чтобы начать</span></div></div></div></aside>
+<div class="section-heading"><h2>Очередь воспроизведения</h2><span id="queue-count" class="badge">0</span><div class="queue-actions"><button id="queue-save" aria-label="Сохранить очередь как плейлист" title="Сохранить очередь как плейлист"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20H3V5h7l2 3h9v5"/><path d="M18 16v6m-3-3h6"/></svg></button><button id="queue-half" aria-label="Половина треков, без дизлайков" title="Половина треков, без дизлайков" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 0 0 0 18Z" fill="currentColor" fill-opacity=".22"/></svg></button><button id="queue-shuffle" title="Перемешать очередь и включить случайную песню" aria-label="Перемешать очередь и включить случайную песню"></button><button id="queue-toggle" aria-expanded="true" aria-controls="queue-content" aria-label="Скрыть очередь" title="Скрыть очередь"></button></div></div><div id="queue-content"><input id="search" type="search" placeholder="Найти песню…" aria-label="Найти песню"><div id="queue" class="queue"><div class="empty">Здесь появится ваша музыка<span>Добавьте треки, чтобы начать</span></div></div></div></aside>
 <section class="panel player"><div class="player-content" id="player-content"><h1 class="player-heading">Плеер</h1><div class="eyebrow" id="play-state">ВАША МУЗЫКА. ВАШ РИТМ.</div><div class="cover" aria-hidden="true"><div class="sun"></div><div class="hill back"></div><div class="hill front"></div><span>♫</span></div><h2 id="track-title">Всё начинается с песни</h2><p id="track-subtitle">Добавьте музыку с устройства</p><div class="playlist-summary" aria-label="Состояние плейлиста"><div><span>Песня</span><strong id="playlist-position">0/0</strong></div><div><span>Время плейлиста</span><strong id="playlist-time">00:00:00 / 00:00:00</strong></div></div><p id="duration-status" class="duration-status" role="status"></p><div class="timeline"><input id="seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Позиция воспроизведения" disabled><div><span id="elapsed">00:00</span><span id="duration">00:00</span></div></div>
 <div class="controls"><div class="controls-side controls-left"><button id="dislike" class="icon reaction dislike" title="Не нравится" aria-label="Не нравится" aria-pressed="false" disabled></button><button id="shuffle" class="icon" title="Перемешать" aria-label="Перемешать" aria-pressed="false"></button><button id="previous" class="icon" title="Предыдущая песня" aria-label="Предыдущая песня"></button><button id="seek-back" class="icon seek-step" aria-label="Назад на 5 секунд" title="Назад на 5 секунд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button></div><button id="play" class="play" aria-label="Воспроизвести"></button><div class="controls-side controls-right"><button id="seek-forward" class="icon seek-step" aria-label="Вперёд на 5 секунд" title="Вперёд на 5 секунд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button id="next" class="icon" title="Следующая песня" aria-label="Следующая песня"></button><button id="repeat" class="icon" title="Повтор выключен" aria-label="Повтор выключен" aria-pressed="false"></button><button id="like" class="icon reaction like" title="Нравится" aria-label="Нравится" aria-pressed="false" disabled></button><button id="current-track-menu" class="icon" title="Действия с песней" aria-label="Действия с текущей песней" aria-controls="row-actions" disabled><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button></div></div>
 <div class="volume"><span aria-hidden="true">−</span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.7" aria-label="Громкость"><span id="volume-value">70%</span></div><p class="keyboard-hint">Пробел — пауза · ← → — перемотка</p><p id="player-error" role="alert"></p></div></section>
@@ -72,7 +72,31 @@
 <div class="section-heading"><h2 id="about-title">О программе</h2><button id="about-close" type="button" aria-label="Закрыть окно о программе">✕</button></div>
 <p class="about-description">Локальный музыкальный плеер для вашей коллекции. Создавайте плейлисты, чередуйте песни с проигрышами и настраивайте плавные переходы. Песни и проигрыши хранятся на этом устройстве и доступны без интернета.</p>
 <div class="about-notes" tabindex="0" role="region" aria-label="История версий">
-<h3 class="about-version">v.1.1.0 - 25 нояб. 2026</h3>
+<h3 class="about-version"><button type="button" aria-expanded="true" aria-controls="release-1">v.1.1.1 - 16 дек. 2026</button></h3>
+<div class="release-description" id="release-1"><div>
+<h4>Исправления</h4>
+<ul>
+<li>В Safari на iPhone следующая песня больше не играет без звука при наслаивании с затуханием.</li>
+<li>После перемотки во время наслаивания надпись «ПЛАВНЫЙ ПЕРЕХОД» сразу исчезает.</li>
+<li>Если отключить проигрыши, текущий проигрыш доиграет до конца. Если плеер на паузе, он останется на паузе.</li>
+<li>После последнего проигрыша музыка больше не запускается заново, когда повтор выключен.</li>
+<li>Синхронизация медиатеки и изменение настроек дублирования больше не сбрасывают очередь, собранную вручную.</li>
+<li>При отключении перемешивания восстанавливается прежний порядок песен, в том числе из добавленных плейлистов.</li>
+<li>Исправлен подсчёт полных прослушиваний. При наслаивании каждая песня учитывается отдельно, а пропущенный трек не засчитывается как прослушанный до конца.</li>
+<li>В горизонтальной ориентации телефона статистика остаётся доступной. Значок воспроизведения теперь расположен по центру кнопки, а после касания не остаётся лишней подсветки.</li>
+</ul>
+<h4>Интерфейс</h4>
+<ul>
+<li>Песни, плейлисты и проигрыши можно перетаскивать мышью или пальцем. Строка слегка уменьшается, а соседние строки сдвигаются, освобождая для неё место.</li>
+<li>У проигрышей появились номера. При наведении на номер видны три полоски для перетаскивания. Корзина оформлена в стиле кнопки «⋮» у песен.</li>
+<li>На узком экране боковые панели открываются и закрываются одной и той же кнопкой. Настройки доступны в левом нижнем углу плеера. Сверху и снизу у панелей стало больше места.</li>
+<li>В этом режиме оценки, перемешивание, повтор и меню песни перенесены под кнопку воспроизведения. Кнопки очереди расположены под заголовком, а счётчик песен остался рядом с ним.</li>
+<li>При повторе одной песни цифра 1 видна под верхней стрелкой. Столбцы визуализации сохраняют ширину при изменении размера окна.</li>
+<li>Фоновый микс позволяет заранее подготовить до 35 песен для прослушивания при заблокированном экране. Наслаивание и затухание берутся из настроек плеера.</li>
+</ul>
+</div></div>
+<h3 class="about-version"><button type="button" aria-expanded="false" aria-controls="release-2">v.1.1.0 - 25 нояб. 2026</button></h3>
+<div class="release-description" id="release-2" inert><div>
 <ul>
 <li>Кнопка «⋮» открывает меню действий для песни или плейлиста.</li>
 <li>В текущую очередь можно добавить целый плейлист, сохранив уже добавленные песни.</li>
@@ -80,7 +104,9 @@
 <li>В окнах редактирования обновлены кнопки «Отмена» и «Сохранить», а границы воспроизведения трека теперь показывают время начала, конца и длительность выбранного фрагмента.</li>
 <li>В настройках можно выбрать цвет оформления — чёрный, синий, фиолетовый или красный. Все четыре цвета доступны в светлой и тёмной темах.</li>
 </ul>
-<h3 class="about-version">v.1.0.0 - 17 нояб. 2026</h3>
+</div></div>
+<h3 class="about-version"><button type="button" aria-expanded="false" aria-controls="release-3">v.1.0.0 - 17 нояб. 2026</button></h3>
+<div class="release-description" id="release-3" inert><div>
 <ul>
 <li>Добавление MP3, WAV и FLAC с проверкой одинаковых файлов.</li>
 <li>Создание и редактирование плейлистов, поиск и сортировка по названию или автору.</li>
@@ -98,6 +124,7 @@
 <li>Выдвижные боковые панели для небольших окон.</li>
 <li>Плавное переключение очередей и статистики, раскрывающиеся группы настроек.</li>
 </ul>
+</div></div>
 </div>
 <div class="about-footer"><button id="about-done" type="button">Закрыть</button></div>
 </dialog>
@@ -116,8 +143,8 @@
 <p id="trim-info" class="muted" role="status"></p><p id="edit-error" role="alert"></p>
 <div class="edit-actions"><button id="track-cancel" type="button">Отмена</button><button id="track-save" type="submit">Сохранить</button></div>
 </form></dialog>
-<audio id="audio" preload="metadata"></audio><audio id="interlude" preload="metadata"></audio><script src="./playback.js?v=10"></script>
-<script src="./library.js?v=10"></script>
-<script src="./app.js?v=10"></script>
-<script src="./mix.js?v=10"></script>
-<script src="./mix-ui.js?v=10"></script></body></html>
+<audio id="audio" preload="metadata"></audio><audio id="interlude" preload="metadata"></audio><script src="./playback.js?v=21"></script>
+<script src="./library.js?v=21"></script>
+<script src="./app.js?v=21"></script>
+<script src="./mix.js?v=21"></script>
+<script src="./mix-ui.js?v=21"></script></body></html>

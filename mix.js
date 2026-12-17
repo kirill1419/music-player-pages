@@ -42,7 +42,7 @@ const BackgroundMix=(()=>{
   // Some browsers expose disk writes only through a dedicated worker.
   // The renderer awaits each write so at most one audio block is in flight.
   async function workerStream(key){
-    const worker=new Worker('./mix-writer.js?v=10');
+    const worker=new Worker('./mix-writer.js?v=21');
     let active=true;
     async function send(data,transfer=[]){
       try{

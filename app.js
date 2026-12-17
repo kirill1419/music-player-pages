@@ -5,6 +5,7 @@ function makeId(){
 const $=id=>document.getElementById(id);
 let audio=$('audio'), interlude=$('interlude');
 const icons={play:'<path d="M8 5 20 12 8 19Z" fill="currentColor"/>',pause:'<path d="M8 5v14M16 5v14" stroke-width="5"/>',previous:'<path d="M6 5v14m13-14L8 12l11 7z"/>',next:'<path d="M18 5v14M5 5l11 7-11 7z"/>',shuffle:'<path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 4-3 6-6s4-6 6-6h3m-4-4 4 4-4 4"/>',repeat:'<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/>'};
+icons.repeatOne='<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M14 18H3M17.5 15.5l3-2V22"/>';
 icons.like='<path class="heart-shape" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>';
 icons.dislike='<path d="M10 4.8a5.5 5.5 0 0 0-7 8L12 21l8.8-8.2a5.5 5.5 0 0 0-6.8-8L11 9l4 3-4 5"/>';
 function icon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;}
@@ -146,14 +147,102 @@ const fmt=value=>{if(!Number.isFinite(value))return '00:00';const n=Math.max(0,M
 function day(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 function message(text){$('status').textContent=text;}
 async function refreshLibrary(){applyLibrary({tracks:await BrowserLibrary.list()});}
-let draggedTrack=null;
+const queueGripSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg>';
+let sortingList=null;
+const rowItems=new WeakMap();
+function bindReorder(handle,row,item,move,render){
+  rowItems.set(row,item);
+  handle.onpointerdown=start=>{
+    if(sortingList||!start.isPrimary||start.button!==0)return;
+    start.preventDefault();
+    const list=row.parentElement,rows=Array.from(list.children),from=rows.indexOf(row);
+    const rect=row.getBoundingClientRect(),bounds=list.getBoundingClientRect();
+    // Keep the original midpoints stable while neighbouring rows slide into the gap.
+    const centers=rows.map(node=>{
+      const box=node.getBoundingClientRect();
+      return box.top+box.height/2+list.scrollTop;
+    });
+    handle.setPointerCapture(start.pointerId);
+    sortingList=list;
+    const ghost=row.cloneNode(true);
+    ghost.classList.add('dragging');
+    ghost.inert=true;
+    Object.assign(ghost.style,{width:rect.width+'px',height:rect.height+'px'});
+    document.body.append(ghost);
+    list.classList.add('sorting');
+    row.classList.add('sort-gap');
+    const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(animate)ghost.animate([{scale:'1'},{scale:'.92'}],{duration:140,easing:'ease-out'});
+    let to=from,x=start.clientX,y=start.clientY,scrollTimer=0;
+    function update(){
+      ghost.style.translate=(rect.left+x-start.clientX)+'px '+(rect.top+y-start.clientY)+'px';
+      const center=rect.top+rect.height/2+y-start.clientY+list.scrollTop;
+      let next=to;
+      while(next<rows.length-1&&center>=centers[next+1]-rect.height*.45)next++;
+      while(next>0&&center<=centers[next-1]+rect.height*.45)next--;
+      if(next===to)return;
+      for(let i=Math.min(to,next);i<=Math.max(to,next);i++){
+        const shift=i<from&&i>=next?1:i>from&&i<=next?-1:0;
+        rows[i].style.transform=shift?'translateY('+shift*rect.height+'px)':'';
+      }
+      to=next;
+    }
+    function scroll(){
+      scrollTimer=0;
+      const edge=Math.min(40,bounds.height/4),before=list.scrollTop;
+      const speed=Math.max(0,Math.min(1,(y-bounds.bottom+edge)/edge))-Math.max(0,Math.min(1,(bounds.top+edge-y)/edge));
+      list.scrollTop+=speed*10;
+      if(list.scrollTop!==before){update();scrollTimer=setTimeout(scroll,16);}
+    }
+    function follow(e){
+      if(e.pointerId!==start.pointerId)return;
+      x=e.clientX;y=e.clientY;
+      update();
+      if(!scrollTimer)scrollTimer=setTimeout(scroll,16);
+    }
+    const events=new AbortController(),options={signal:events.signal};
+    function finish(commit){
+      events.abort();
+      clearTimeout(scrollTimer);
+      if(handle.hasPointerCapture(start.pointerId))handle.releasePointerCapture(start.pointerId);
+      const last=ghost.getBoundingClientRect();
+      ghost.remove();
+      sortingList=null;
+      list.classList.remove('sorting');
+      if(!commit||from===to||!move(item,rowItems.get(rows[to]),to>from))render();
+      const landed=Array.from(list.children).find(node=>rowItems.get(node)===item);
+      if(animate&&landed){
+        const end=landed.getBoundingClientRect();
+        const dx=last.left+last.width/2-end.left-end.width/2,dy=last.top+last.height/2-end.top-end.height/2;
+        const landing=landed.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.92)'},{transform:'none'}],{duration:160,easing:'ease-out'});
+        // Release the hit area even if WebKit stalls the animation on its first frame.
+        setTimeout(()=>landing.cancel(),190);
+      }
+    }
+    handle.addEventListener('pointermove',follow,options);
+    handle.addEventListener('pointerup',e=>{
+      if(e.pointerId!==start.pointerId)return;
+      follow(e);
+      finish(x>=bounds.left-24&&x<=bounds.right+24&&y>=bounds.top-36&&y<=bounds.bottom+36);
+    },options);
+    for(const type of ['pointercancel','lostpointercapture'])handle.addEventListener(type,e=>{
+      if(e.pointerId===start.pointerId)finish(false);
+    },options);
+    list.addEventListener('scroll',update,options);
+    for(const type of ['blur','resize'])window.addEventListener(type,()=>finish(false),options);
+    window.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false);}
+    },{...options,capture:true});
+    update();
+  };
+}
 function moveQueueTrack(track,target,after=false){
   const from=order.indexOf(track);if(from<0||track===target||!order.includes(target))return;
   order.splice(from,1);order.splice(order.indexOf(target)+(after?1:0),0,track);
   engine.invalidate();
   const item=engine.active?.item;
   if(item?.kind==='interlude'&&item.after&&item.after!==current)item.after=nextTrack(1,true,current);
-  renderQueue();updatePlaylistSummary();
+  renderQueue();updatePlaylistSummary();return true;
 }
 const rowActionPaths = {
   edit: 'm4 16 12-12 4 4-12 12-5 1z M14 6l4 4',
@@ -227,7 +316,7 @@ function changeQueueEntry(track,playNext){
   queueChanged();
 }
 function renderQueue(){
-  if(draggedTrack)return;
+  if(sortingList===$('queue'))return;
   const query=$('search').value.toLocaleLowerCase(); $('queue').replaceChildren();
   const visible=order.filter(t=>trackName(t).toLocaleLowerCase().includes(query)||trackArtist(t).toLocaleLowerCase().includes(query)||t.relative.toLocaleLowerCase().includes(query));
   $('queue-count').textContent=order.length;
@@ -243,20 +332,12 @@ function renderQueue(){
     }
     button.append(length);button.onclick=()=>loadTrack(t,true);
     const row=document.createElement('div');row.className='queue-entry';
-    const handle=document.createElement('button');handle.className='queue-drag';handle.draggable=true;
-    handle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg>';
+    const handle=document.createElement('button');handle.className='queue-drag';
+    handle.innerHTML=queueGripSvg;
     handle.title='Перетащить песню; стрелки вверх/вниз';handle.setAttribute('aria-label','Переместить: '+trackName(t));
     handle.onclick=e=>e.stopPropagation();
-    handle.ondragstart=e=>{draggedTrack=t;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',t.queueId||t.id);row.classList.add('dragging');};
-    handle.ondragend=()=>{draggedTrack=null;renderQueue();};
+    bindReorder(handle,row,t,moveQueueTrack,renderQueue);
     handle.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const down=e.key==='ArrowDown',target=order[order.indexOf(t)+(down?1:-1)];if(target){moveQueueTrack(t,target,down);$('queue').querySelectorAll('.queue-drag')[order.filter(item=>trackName(item).toLocaleLowerCase().includes($('search').value.toLocaleLowerCase())||trackArtist(item).toLocaleLowerCase().includes($('search').value.toLocaleLowerCase())||item.relative.toLocaleLowerCase().includes($('search').value.toLocaleLowerCase())).indexOf(t)]?.focus();}}};
-    row.ondragover=e=>{
-      if(!draggedTrack||draggedTrack===t)return;e.preventDefault();e.dataTransfer.dropEffect='move';
-      row.classList.add('drop-after');
-      const bounds=$('queue').getBoundingClientRect();if(e.clientY<bounds.top+35)$('queue').scrollTop-=12;else if(e.clientY>bounds.bottom-35)$('queue').scrollTop+=12;
-    };
-    row.ondragleave=e=>{if(!row.contains(e.relatedTarget))row.classList.remove('drop-after');};
-    row.ondrop=e=>{if(!draggedTrack)return;e.preventDefault();const source=draggedTrack;draggedTrack=null;moveQueueTrack(source,t,true);};
     const menu=document.createElement('button');menu.className='track-menu';menu.textContent='⋮';menu.title='Действия с песней';menu.setAttribute('aria-label','Действия: '+trackName(t));
     menu.onclick=()=>showRowActions(menu,[
       ['edit','Редактировать',()=>openTrackEditor(t)],
@@ -387,7 +468,7 @@ function togglePlay(){
   if(engine.paused)engine.play();else engine.pause();
 }
 function randomize(list){const copy=[...list];for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
-function updateRepeat(){const labels=['Повтор выключен','Повтор одной песни','Повтор всего списка'];$('repeat').classList.toggle('on',repeat!==0);$('repeat').title=labels[repeat];$('repeat').setAttribute('aria-label',labels[repeat]);$('repeat').setAttribute('aria-pressed',String(repeat!==0));$('repeat').innerHTML=icon('repeat')+(repeat===1?'<sup>1</sup>':'');}
+function updateRepeat(){const labels=['Повтор выключен','Повтор одной песни','Повтор всего списка'];$('repeat').classList.toggle('on',repeat!==0);$('repeat').title=labels[repeat];$('repeat').setAttribute('aria-label',labels[repeat]);$('repeat').setAttribute('aria-pressed',String(repeat!==0));$('repeat').innerHTML=icon(repeat===1?'repeatOne':'repeat');}
 
 $('choose-folder').onclick=()=>{if(!busy)$('music-files').click();};
 $('music-files').onchange=async()=>{
@@ -480,7 +561,7 @@ function setVolume(value){engine.setVolume(value);$('volume-value').textContent=
 $('volume').value=read('volume',.7);setVolume(Number($('volume').value));$('volume').oninput=()=>{setVolume(Number($('volume').value));save('volume',engine.volume);};
 $('seek').oninput=()=>engine.seek(audio,(trackBounds(current).start||0)+Number($('seek').value));
 // Persist File objects, not temporary blob URLs; preserve the legacy single file.
-let interludeRevision=0,interludeWrites=Promise.resolve(),draggedInterlude=null;
+let interludeRevision=0,interludeWrites=Promise.resolve();
 function storedInterlude(snapshot){
   return new Promise((resolve,reject)=>{
     const request=indexedDB.open('static-player-interludes',1);
@@ -517,22 +598,24 @@ function renderInterludeQueue(){
   $('interlude-name').textContent=selected?.file.name||'Ваш проигрыш';
   $('interlude-description').textContent=selected?(active?'Сейчас играет':'Следующий проигрыш'):'Добавьте аудиофайлы';
   $('preview').disabled=!selected;$('interlude-previous').disabled=$('interlude-next').disabled=interludeQueue.length<2;$('interlude-count').textContent=interludeQueue.length;$('interlude-shuffle').disabled=interludeQueue.length<2;
-  const box=$('interlude-queue');box.replaceChildren();
-  for(const entry of interludeQueue){
-    const row=document.createElement('div');row.className='interlude-row'+(selected?.id===entry.id?' selected':'');
-    const handle=document.createElement('button');handle.className='drag-handle';handle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';handle.draggable=true;handle.title='Перетащите для изменения порядка; стрелки вверх/вниз';handle.setAttribute('aria-label','Переместить '+entry.file.name);
-    handle.ondragstart=e=>{draggedInterlude=entry.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',entry.id);};handle.ondragend=()=>{draggedInterlude=null;};
+  const box=$('interlude-queue');if(sortingList===box)return;
+  box.replaceChildren();
+  for(const [index,entry] of interludeQueue.entries()){
+    const row=document.createElement('div');row.className='queue-entry interlude-row'+(selected?.id===entry.id?' selected':'');
+    const handle=document.createElement('button');handle.className='queue-drag drag-handle';
+    handle.innerHTML=queueGripSvg;
+    const number=document.createElement('span');number.className='number';number.textContent=index+1;handle.append(number);
+    handle.title='Перетащите для изменения порядка; стрелки вверх/вниз';handle.setAttribute('aria-label','Переместить '+entry.file.name);
+    bindReorder(handle,row,entry.id,moveInterlude,renderInterludeQueue);
     handle.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const from=interludeQueue.findIndex(t=>t.id===entry.id),target=interludeQueue[from+(e.key==='ArrowUp'?-1:1)];if(target)moveInterlude(entry.id,target.id);}};
-    row.ondragover=e=>{if(draggedInterlude){e.preventDefault();e.dataTransfer.dropEffect='move';}};
-    row.ondrop=e=>{e.preventDefault();if(draggedInterlude)moveInterlude(draggedInterlude,entry.id);draggedInterlude=null;};
     const name=document.createElement('span');name.className='interlude-row-name';name.textContent=entry.file.name;name.title=entry.file.name;
-    const remove=document.createElement('button');remove.className='delete-interlude';remove.title='Удалить из очереди';remove.setAttribute('aria-label','Удалить '+entry.file.name);remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';remove.onclick=()=>removeInterlude(entry.id);
+    const remove=document.createElement('button');remove.className='track-menu delete-interlude';remove.title='Удалить из очереди';remove.setAttribute('aria-label','Удалить '+entry.file.name);remove.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';remove.onclick=()=>removeInterlude(entry.id);
     row.append(handle,name);if(entry.id===starredInterlude){const star=document.createElement('span');star.className='interlude-star-mark';star.innerHTML=starIcon;star.setAttribute('role','img');star.setAttribute('aria-label','Начальный проигрыш');row.append(star);}row.append(remove);box.append(row);
   }
 }
 function moveInterlude(id,targetId){
   const from=interludeQueue.findIndex(t=>t.id===id),to=interludeQueue.findIndex(t=>t.id===targetId);if(from<0||to<0||from===to)return;
-  interludeQueue.splice(to,0,interludeQueue.splice(from,1)[0]);interludeChanged();
+  interludeQueue.splice(to,0,interludeQueue.splice(from,1)[0]);interludeChanged();return true;
 }
 function interludeChanged(){
   interludeRevision++;interludeNextId=interludeQueue[0]?.id||null;save('interlude-next',interludeNextId);refreshInterludeSelection();persistInterludes();
@@ -750,7 +833,7 @@ $('clear-stats-confirm').onclick=()=>{
 document.addEventListener('keydown',e=>{if($('mix-dialog').open||$('about-dialog').open||$('playlist-delete-dialog').open||$('playlist-dialog').open||clearStatsDialog.open||$('track-dialog').open||settingsDialog.open||['INPUT','TEXTAREA','BUTTON'].includes(document.activeElement.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;if(e.code==='Space'){e.preventDefault();togglePlay();}if(['ArrowLeft','ArrowRight'].includes(e.code)&&Number.isFinite(audio.duration)){e.preventDefault();engine.seek(audio,audio.currentTime+(e.code==='ArrowRight'?5:-5));}});
 setInterval(()=>save('stats',stats),10000);setInterval(renderStats,1000);window.addEventListener('pagehide',()=>save('stats',stats));
 
-let libraryTracks=[],playlists=read('playlists',[]),activePlaylist=read('active-playlist','all'),playlistSelection=new Set(),editingPlaylist=null,draggedPlaylist=null;
+let libraryTracks=[],playlists=read('playlists',[]),activePlaylist=read('active-playlist','all'),playlistSelection=new Set(),editingPlaylist=null;
 function playlistMembers(id){const ids=playlists.find(p=>p.id===id)?.tracks||[];return id==='all'?libraryTracks:ids.map(id=>libraryTracks.find(t=>t.id===id)).filter(Boolean);}
 
 const folderSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7V5h7l2 3h9v12H3Z"/></svg>';
@@ -759,9 +842,9 @@ const gripSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const trashSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
 let playlistOrder=read('playlist-order',[]);
 function sortedPlaylists(){const list=[{id:'all',name:'Все песни'},...playlists],fallback=list.map(p=>p.id);const rank=id=>{const n=playlistOrder.indexOf(id);return n<0?playlistOrder.length+fallback.indexOf(id):n;};return list.sort((a,b)=>rank(a.id)-rank(b.id));}
-function movePlaylist(id,target){
+function movePlaylist(id,target,after=true){
   const ids=sortedPlaylists().map(p=>p.id);if(id===target||!ids.includes(id)||!ids.includes(target))return;
-  ids.splice(ids.indexOf(id),1);ids.splice(ids.indexOf(target)+1,0,id);playlistOrder=ids;save('playlist-order',ids);renderPlaylists();
+  ids.splice(ids.indexOf(id),1);ids.splice(ids.indexOf(target)+(after?1:0),0,id);playlistOrder=ids;save('playlist-order',ids);renderPlaylists();return true;
 }
 function playlistSummary(id){
   const members=playlistMembers(id),known=members.every(t=>Number.isFinite(trackBounds(t,false).length));
@@ -769,17 +852,13 @@ function playlistSummary(id){
   return members.length+' / '+(known?String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0'):'…');
 }
 function renderPlaylists(){
-  if(draggedPlaylist)return;
+  if(sortingList===$('playlist-list'))return;
   $('playlist-list').replaceChildren();
   for(const playlist of sortedPlaylists()){
     const row=document.createElement('div');row.className='queue-entry playlist-entry';row.classList.toggle('active',playlist.id===activePlaylist);
-    const handle=document.createElement('button');handle.className='playlist-handle';handle.innerHTML='<span class="playlist-folder">'+folderSvg+'</span><span class="playlist-grip">'+gripSvg+'</span>';handle.draggable=true;
+    const handle=document.createElement('button');handle.className='playlist-handle';handle.innerHTML='<span class="playlist-folder">'+folderSvg+'</span><span class="playlist-grip">'+gripSvg+'</span>';
     handle.title='Перетащить плейлист';handle.setAttribute('aria-label','Переместить '+playlist.name);
-    handle.ondragstart=e=>{draggedPlaylist=playlist.id;e.dataTransfer.setData('text/plain',playlist.id);e.dataTransfer.effectAllowed='move';row.classList.toggle('dragging',true);};
-    handle.ondragend=()=>{draggedPlaylist=null;renderPlaylists();};
-    row.ondragover=e=>{if(draggedPlaylist&&draggedPlaylist!==playlist.id){e.preventDefault();row.classList.toggle('drop-after',true);}};
-    row.ondragleave=()=>row.classList.toggle('drop-after',false);
-    row.ondrop=e=>{e.preventDefault();const id=draggedPlaylist;draggedPlaylist=null;if(id)movePlaylist(id,playlist.id);};
+    bindReorder(handle,row,playlist.id,movePlaylist,renderPlaylists);
     handle.onkeydown=e=>{if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const ids=sortedPlaylists().map(p=>p.id),from=ids.indexOf(playlist.id),to=from+(e.key==='ArrowUp'?-1:1);if(to<0||to>=ids.length)return;[ids[from],ids[to]]=[ids[to],ids[from]];playlistOrder=ids;save('playlist-order',ids);renderPlaylists();};
     const button=document.createElement('button');button.className='playlist-play';button.onclick=()=>selectPlaylist(playlist.id,true);
     const name=document.createElement('span');name.textContent=playlist.name;name.title=playlist.name;
@@ -1035,19 +1114,34 @@ settingsDialog.addEventListener('close',()=>closeSettingsPicker());
 settingsDialog.addEventListener('scroll',()=>closeSettingsPicker());
 window.addEventListener('resize',()=>closeSettingsPicker());
 
-// Ambient droplets are decorative and never intercept player controls.
+const compact=window.matchMedia?.('(max-width: 1180px)');
+// Both animations use the canvas's CSS dimensions, independent of pixel density.
 if(typeof requestAnimationFrame==='function'&&typeof ResizeObserver!=='undefined'){
+  const barWidth=16,barGap=3,barStep=barWidth+barGap,barInset=12;
   const layers=Array.from(document.querySelectorAll('.panel')).map(panel=>{
     const canvas=document.createElement('canvas');canvas.className='ambient-drops';canvas.setAttribute('aria-hidden','true');panel.prepend(canvas);
     const layer={canvas,ctx:canvas.getContext('2d'),width:0,height:0,drops:Array.from({length:18},()=>({x:Math.random(),y:Math.random(),r:9+Math.random()*13,phase:Math.random()*Math.PI*2,vx:(Math.random()-.5)*.035,vy:(Math.random()-.5)*.035,mass:1,cooldown:2+Math.random()*3,splitAt:Infinity}))};
-    new ResizeObserver(()=>{
-      const rect=panel.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
-      layer.width=rect.width;layer.height=rect.height;canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.height*dpr);layer.ctx?.setTransform(dpr,0,0,dpr,0,0);
-    }).observe(panel);
+    layer.barCount=0;
+    new ResizeObserver(([entry])=>{
+      const {width,height}=entry.contentRect,dpr=Math.min(devicePixelRatio||1,2);
+      layer.width=width;layer.height=height;
+      layer.barCount=Math.max(0,Math.floor((width-2*barInset+barGap)/barStep));
+      layer.barStart=Math.round((width-layer.barCount*barStep+barGap)/2);
+      canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+      if(width&&height)layer.ctx?.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
+    }).observe(canvas);
     return layer;
   });
   let enabled=read('animations-enabled',!window.matchMedia('(prefers-reduced-motion: reduce)').matches),frame=0,last=0,phase=0,bass=0,baseline=0,previousEnergy=0,bins;
   const spectrumLevels=new Float32Array(80);
+  // Combine adjacent frequency bands so fewer bars still cover the entire spectrum.
+  function barLevel(index,count){
+    const from=Math.floor(index*spectrumLevels.length/count);
+    const to=Math.floor((index+1)*spectrumLevels.length/count);
+    let peak=spectrumLevels[from];
+    for(let i=from+1;i<to;i++)peak=Math.max(peak,spectrumLevels[i]);
+    return peak;
+  }
   function draw(now){
     if(!enabled||document.hidden){frame=0;return;}
     const dt=Math.min((now-last)/1000||0,.05);last=now;phase+=dt;
@@ -1081,20 +1175,16 @@ if(typeof requestAnimationFrame==='function'&&typeof ResizeObserver!=='undefined
       }
     }
     const dark=document.documentElement.dataset.theme==='dark';
-    const panelRects=layers.map(layer=>layer.canvas.getBoundingClientRect());
-    const visibleRects=panelRects.filter(rect=>rect.right>0&&rect.left<window.innerWidth&&rect.width>0);
-    const spectrumLeft=Math.min(...visibleRects.map(rect=>rect.left));
-    const spectrumRight=Math.max(...visibleRects.map(rect=>rect.right));
+    // Desktop panels share one spectrum. A compact panel shows the full range.
+    const sharedCount=compact.matches?0:layers.reduce((sum,layer)=>sum+layer.barCount,0);
+    let firstBar=0;
     for(const layer of layers){
       const {ctx,width:w,height:h}=layer;if(!ctx||!w||!h)continue;ctx.clearRect(0,0,w,h);
       if(animationStyle==='bars'){
-        const rect=layer.canvas.getBoundingClientRect();
-        const count=spectrumLevels.length,gap=3,step=Math.max(1,(spectrumRight-spectrumLeft-24)/count),barWidth=Math.max(1,step-gap);
         const bottom=h-10,maxHeight=Math.max(0,h/2-12);
-        for(let i=0;i<count;i++){
-          const level=spectrumLevels[i],height=2+level*maxHeight;
-          const x=spectrumLeft+12+i*step-rect.left,top=bottom-height;
-          if(x+barWidth<0||x>w)continue;
+        for(let i=0;i<layer.barCount;i++){
+          const level=barLevel(firstBar+i,sharedCount||layer.barCount),height=2+level*maxHeight;
+          const x=layer.barStart+i*barStep,top=bottom-height;
           const glow=ctx.createLinearGradient(0,bottom,0,top);
           glow.addColorStop(0,'rgba(45,130,220,'+(dark?.07:.06)+')');
           glow.addColorStop(1,'rgba(105,205,255,'+(.12+level*.18)+')');
@@ -1102,6 +1192,7 @@ if(typeof requestAnimationFrame==='function'&&typeof ResizeObserver!=='undefined
           if(ctx.roundRect)ctx.roundRect(x,top,barWidth,height,Math.min(3,height/2,barWidth/2));else ctx.rect(x,top,barWidth,height);
           ctx.fill();
         }
+        if(sharedCount)firstBar+=layer.barCount;
         continue;
       }
 
@@ -1168,8 +1259,7 @@ if(typeof requestAnimationFrame==='function'&&typeof ResizeObserver!=='undefined
 }
 
 
-if(typeof window.matchMedia==='function'){
-  const compact=window.matchMedia('(max-width: 1180px)');
+if(compact){
   const left=$('library-panel'),right=$('right-panel'),player=document.querySelector('.player');
   const settings=$('settings-open'),layout=document.querySelector('.layout');
   const tabs={left:$('drawer-left'),right:$('drawer-right')};
@@ -1265,7 +1355,21 @@ for(const section of settingSections){
 }
 
 
-$('about-open').onclick=()=>{closeSettingsPicker();$('about-dialog').showModal();};
+$('about-open').onclick=()=>{
+  closeSettingsPicker();
+  const dialog=$('about-dialog'),notes=dialog.querySelector('.about-notes');
+  notes.querySelectorAll('.about-version button').forEach((button,index)=>{
+    const description=$(button.getAttribute('aria-controls'));
+    function expand(open){
+      button.setAttribute('aria-expanded',String(open));
+      description.inert=!open;
+    }
+    expand(index===0);
+    button.onclick=()=>expand(button.getAttribute('aria-expanded')!=='true');
+  });
+  dialog.showModal();
+  notes.scrollTop=0;
+};
 $('about-close').onclick=$('about-done').onclick=()=>$('about-dialog').close();
 $('about-dialog').addEventListener('click',e=>{
   if(e.target!==$('about-dialog'))return;
